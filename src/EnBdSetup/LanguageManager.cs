@@ -963,4 +963,3 @@ if (Test-Path $backupPath) {
         }
     }
 }
-```[cite: 3, 5]
