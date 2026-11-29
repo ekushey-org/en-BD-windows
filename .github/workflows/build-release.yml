@@ -31,7 +31,7 @@ jobs:
             $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
             $proc = Start-Process -FilePath $installer -ArgumentList @(
               "modify",
-              "--installPath", "\"$vsPath\"",
+              "--installPath", "`"$vsPath`"",
               "--add", "Microsoft.VisualStudio.Component.VC.Tools.ARM64",
               "--quiet",
               "--norestart",

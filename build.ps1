@@ -41,10 +41,10 @@ function Build-KbdDll {
     $objOut = Join-Path $outDir "kbdusbd.obj"
     $dllOut = Join-Path $outDir "kbdusbd.dll"
 
-    $cmd = "\"$vcvarsall\" $VcVarsArch >nul && " +
-           "rc /nologo /fo \"$resOut\" \"$srcRc\" && " +
-           "cl /nologo /O2 /W3 /GS- /DUNICODE /D_UNICODE $ExtraCFlags /c \"$srcC\" /Fo\"$objOut\" && " +
-           "link /nologo /DLL /NOENTRY /SUBSYSTEM:NATIVE /OPT:REF /OPT:ICF /MERGE:.rdata=.data /DEF:\"$srcDef\" /OUT:\"$dllOut\" \"$objOut\" \"$resOut\""
+    $cmd = "`"$vcvarsall`" $VcVarsArch >nul && " +
+           "rc /nologo /fo `"$resOut`" `"$srcRc`" && " +
+           "cl /nologo /O2 /W3 /GS- /DUNICODE /D_UNICODE $ExtraCFlags /c `"$srcC`" /Fo`"$objOut`" && " +
+           "link /nologo /DLL /NOENTRY /SUBSYSTEM:NATIVE /OPT:REF /OPT:ICF /MERGE:.rdata=.data /DEF:`"$srcDef`" /OUT:`"$dllOut`" `"$objOut`" `"$resOut`""
 
     cmd.exe /c $cmd
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dllOut)) {
