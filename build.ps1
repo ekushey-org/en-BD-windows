@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $RepoRoot
 
-Write-Host "=== ekushey.org English (Bangladesh) [en-BD] + Taka Keyboard Build ===" -ForegroundColor Cyan
+Write-Host "=== ekushey.org English (Bangladesh) [en-BD] + Taka Keyboard Build (V1.0.1f) ===" -ForegroundColor Cyan
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not (Test-Path $vswhere)) {
@@ -41,10 +41,10 @@ function Build-KbdDll {
     $objOut = Join-Path $outDir "kbdusbd.obj"
     $dllOut = Join-Path $outDir "kbdusbd.dll"
 
-    $cmd = "`"$vcvarsall`" $VcVarsArch >nul && " +
-           "rc /nologo /fo `"$resOut`" `"$srcRc`" && " +
-           "cl /nologo /O2 /W3 /GS- /DUNICODE /D_UNICODE $ExtraCFlags /c `"$srcC`" /Fo`"$objOut`" && " +
-           "link /nologo /DLL /NOENTRY /SUBSYSTEM:NATIVE /OPT:REF /OPT:ICF /MERGE:.rdata=.data /DEF:`"$srcDef`" /OUT:`"$dllOut`" `"$objOut`" `"$resOut`""
+    $cmd = "\"$vcvarsall\" $VcVarsArch >nul && " +
+           "rc /nologo /fo \"$resOut\" \"$srcRc\" && " +
+           "cl /nologo /O2 /W3 /GS- /DUNICODE /D_UNICODE $ExtraCFlags /c \"$srcC\" /Fo\"$objOut\" && " +
+           "link /nologo /DLL /NOENTRY /SUBSYSTEM:NATIVE /OPT:REF /OPT:ICF /MERGE:.rdata=.data /DEF:\"$srcDef\" /OUT:\"$dllOut\" \"$objOut\" \"$resOut\""
 
     cmd.exe /c $cmd
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dllOut)) {
@@ -75,9 +75,18 @@ $exeSrc = Join-Path $RepoRoot "src\EnBdSetup\bin\$Configuration\net48\en-BD-Setu
 $exeDst = Join-Path $distDir "en-BD-Setup.exe"
 Copy-Item -Force $exeSrc $exeDst
 
-$hash = (Get-FileHash $exeDst -Algorithm SHA256).Hash
-Set-Content -Path (Join-Path $distDir "en-BD-Setup.exe.sha256") -Value "$hash  en-BD-Setup.exe"
+$exeHash = (Get-FileHash $exeDst -Algorithm SHA256).Hash
+Set-Content -Path (Join-Path $distDir "en-BD-Setup.exe.sha256") -Value "$exeHash  en-BD-Setup.exe"
+
+$zipName = "en-BD-Setup-V1.0.1f.zip"
+$zipDst  = Join-Path $distDir $zipName
+if (Test-Path $zipDst) { Remove-Item -Force $zipDst }
+Compress-Archive -Path $exeDst -DestinationPath $zipDst -CompressionLevel Optimal
+
+$zipHash = (Get-FileHash $zipDst -Algorithm SHA256).Hash
+Set-Content -Path (Join-Path $distDir "$zipName.sha256") -Value "$zipHash  $zipName"
 
 Write-Host "`nBuild succeeded!" -ForegroundColor Green
 Write-Host "Installer: $exeDst"
-Write-Host "SHA256:    $hash"
+Write-Host "ZIP:       $zipDst"
+Write-Host "ZIP SHA256: $zipHash"

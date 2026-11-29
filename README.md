@@ -1,8 +1,8 @@
-# English (Bangladesh) [`en-BD`] for Windows
+# English (Bangladesh) [`en-BD`] for Windows (V1.0.1f)
 
 🌐 **Language / ভাষা:** **English (Bangladesh)** | [বাংলা (README_BN.md)](README_BN.md)
 
-A lightweight, open-source Windows installer by **[ekushey.org](https://ekushey.org)** that installs the **English (Bangladesh) [`en-BD`]** regional locale and sets **US with Taka sign** as the default keyboard layout on **Windows 10, Windows 11, and Windows Server** (**x86, x64, and ARM64**).
+A lightweight, open-source Windows installer by **[ekushey.org](https://ekushey.org)** that configures the **English (Bangladesh) [`en-BD`]** regional format (including pre-login 12-hour `AM`/`PM` time and new-user defaults) alongside **`en-GB`** English input for universal spellchecking and **US with Taka sign** as the keyboard layout on **Windows 10, Windows 11, and Windows Server** (**x86, x64, and ARM64**).
 
 ---
 
@@ -10,19 +10,19 @@ A lightweight, open-source Windows installer by **[ekushey.org](https://ekushey.
 
 | Setting | Value Applied |
 | :--- | :--- |
-| **Regional Format** | **English (Bangladesh) [`en-BD`]** |
+| **Regional Format** | **English (Bangladesh) [`en-BD`]** (decoupled from language list so `en-BD` stays active) |
+| **English Input & Spellcheck** | **`en-GB`** (`0809`) with **US with Taka sign** (ensures spellcheck works across apps while keeping a single English taskbar entry) |
 | **Currency** | **Bangladeshi Taka (`৳` / `BDT`)** - `৳1,00,000.00` (negative: `-৳1,00,000.00`) |
 | **Number Grouping** | **Lakh & Crore** (`00,00,00,000.00`) |
-| **Date & Time** | **`DD/MM/YYYY`**, **12-hour `AM`/`PM`**, **Sunday** as first day of the week |
+| **Date & Time** | **`DD/MM/YYYY`**, **12-hour `AM`/`PM`**, **Sunday** as first day of the week (synced to Welcome screen & new users) |
 | **Units & Paper** | **Metric** (`Metre`, `Kilometre`, `Celsius`) and **ISO A4** |
-| **Default Keyboard** | **US with Taka sign** - **`Shift + 4` = `৳`**, **`AltGr + 4` (`Ctrl+Alt+4`) = `$`** |
-| **Display Language** | **English (en-BD)** *(uses Microsoft's `en-GB` display pack on Windows 11 & updated Windows 10)* |
+| **Keyboard Layout** | **US with Taka sign** - **`Shift + 4` = `৳`**, **`AltGr + 4` (`Ctrl+Alt+4`) = `$`** |
 
 ---
 
 ## Supported Operating Systems & Requirements
 
-Single universal binary (`en-BD-Setup.exe`) supporting **x86 (32-bit), x64 (64-bit), and ARM64** architectures.
+Universal installer (`en-BD-Setup.exe`, distributed as **`en-BD-Setup-V1.0.1f.zip`**) supporting **x86 (32-bit), x64 (64-bit), and ARM64** architectures.
 
 | OS Family | Supported Versions & Minimum Builds | Notes |
 | :--- | :--- | :--- |
@@ -37,26 +37,22 @@ Single universal binary (`en-BD-Setup.exe`) supporting **x86 (32-bit), x64 (64-b
 ---
 
 ## Important Notices
-> **Internet Connection Required:**
-> First-time installation requires an active internet connection so Windows Update can download Microsoft's `en-GB` display language pack. If your PC is offline, setup aborts cleanly without changing existing settings. On Windows 10 (21H2/22H2 or LTSC 2021), ensure Windows Update is current so the display pack installs automatically.
-
-> **Windows SmartScreen Notice (Unsigned Binary):**
-> Release binaries are compiled directly from this repository via GitHub Actions, but are currently unsigned while the project builds public visibility for open-source code signing. If Windows SmartScreen appears, verify the `.sha256` checksum and click **More info → Run anyway**.
 
 > **Note for Windows Home Single Language Users:**
-> Windows Single Language editions lock the OS display language to a single built-in Microsoft language pack. This installer **does not replace or remove** your Windows display language or system locale - it safely adds the **`en-BD`** regional format (`৳`, Lakh/Crore, `DD/MM/YYYY`, Metric, A4) and the **US with Taka sign** keyboard layout on top of your existing edition.
+> Windows Single Language editions lock the OS display language to a single built-in Microsoft language pack. This installer **does not replace or remove** your Windows display language or system locale - it safely applies the **`en-BD`** regional format (`৳`, Lakh/Crore, `DD/MM/YYYY`, 12-hour `AM`/`PM`, Metric, A4) and the **US with Taka sign** keyboard layout on top of your existing edition.
 
 > **Note for Users Outside Bangladesh:**
-> This package enforces Bangladesh-specific regional standards: Bangladeshi Taka (`৳` / `BDT`), South Asian **Lakh/Crore** (`1,00,000.00`) digit grouping, **`DD/MM/YYYY`** dates, **Sunday** week start, **A4** paper size, and **`Shift + 4` = `৳`** (moving `$` to `AltGr + 4`). If you live outside Bangladesh or need standard `$` on `Shift + 4` and Western `100,000.00` number grouping, stick with your country's built-in Windows locale (such as `en-US`, `en-GB`, `en-CA`, or `en-AU`).
+> This package enforces Bangladesh-specific regional standards: Bangladeshi Taka (`৳` / `BDT`), South Asian **Lakh/Crore** (`1,00,000.00`) digit grouping, **`DD/MM/YYYY`** dates, 12-hour **`AM`/`PM`** time, **Sunday** week start, **A4** paper size, and **`Shift + 4` = `৳`** (moving `$` to `AltGr + 4`). If you live outside Bangladesh or need standard `$` on `Shift + 4` and Western `100,000.00` number grouping, stick with your country's built-in Windows locale (such as `en-US`, `en-GB`, `en-CA`, or `en-AU`).
 
 ---
 
 ## How to Install
 
-1. Download **`en-BD-Setup.exe`** from **[Releases](../../releases)**.
-2. Run **`en-BD-Setup.exe`** and approve administrator access.
-3. Click **Install**.
-4. **Restart Windows** (or sign out and back in) when prompted so all apps use the new format and default keyboard layout.
+1. Download **`en-BD-Setup-V1.0.1f.zip`** from **[Releases](../../releases)**.
+2. Extract **`en-BD-Setup.exe`** from the ZIP archive.
+3. Run **`en-BD-Setup.exe`** and approve administrator access.
+4. Click **Install**.
+5. **Restart Windows** (or sign out and back in) when prompted so all apps, the lock screen, and new user profiles use the updated settings.
 
 ---
 
@@ -66,14 +62,14 @@ Single universal binary (`en-BD-Setup.exe`) supporting **x86 (32-bit), x64 (64-b
 2. Select **English (Bangladesh) Setup** and click **Uninstall**.
 3. Restart or sign out of Windows to restore your previous settings.
 
-*(Silent IT deployment switches: `en-BD-Setup.exe /install` and `en-BD-Setup.exe /uninstall`.)*
+*(Silent IT deployment switches on extracted `en-BD-Setup.exe`: `en-BD-Setup.exe /install` and `en-BD-Setup.exe /uninstall`.)*
 
 ---
 
 ## Security & License
 
-* **Code Signing:** See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). Verify any release with PowerShell:
+* **Code Signing:** See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). Verify any release archive with PowerShell:
   ```powershell
-  Get-FileHash .\en-BD-Setup.exe -Algorithm SHA256
+  Get-FileHash .\en-BD-Setup-V1.0.1f.zip -Algorithm SHA256
   ```
 * **License:** [MIT License](LICENSE) - Maintained by **[ekushey.org](https://ekushey.org)**.

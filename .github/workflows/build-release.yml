@@ -31,7 +31,7 @@ jobs:
             $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
             $proc = Start-Process -FilePath $installer -ArgumentList @(
               "modify",
-              "--installPath", "`"$vsPath`"",
+              "--installPath", "\"$vsPath\"",
               "--add", "Microsoft.VisualStudio.Component.VC.Tools.ARM64",
               "--quiet",
               "--norestart",
@@ -90,7 +90,7 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: signed-setup
 
-      - name: Verify signed en-BD-Setup.exe and refresh SHA-256
+      - name: Verify signed en-BD-Setup.exe and repackage ZIP
         if: steps.signcfg.outputs.enabled == 'true'
         shell: pwsh
         run: |
@@ -101,14 +101,23 @@ jobs:
           }
           Write-Host "Verified $signedExe -> $($sig.SignerCertificate.Subject) [$($sig.Status)]"
           Copy-Item -Force $signedExe "dist\en-BD-Setup.exe"
-          $hash = (Get-FileHash "dist\en-BD-Setup.exe" -Algorithm SHA256).Hash
-          Set-Content -Path "dist\en-BD-Setup.exe.sha256" -Value "$hash  en-BD-Setup.exe"
+          $exeHash = (Get-FileHash "dist\en-BD-Setup.exe" -Algorithm SHA256).Hash
+          Set-Content -Path "dist\en-BD-Setup.exe.sha256" -Value "$exeHash  en-BD-Setup.exe"
 
-      - name: Upload final installer and architecture DLLs
+          $zipName = "en-BD-Setup-V1.0.1f.zip"
+          $zipDst  = "dist\$zipName"
+          if (Test-Path $zipDst) { Remove-Item -Force $zipDst }
+          Compress-Archive -Path "dist\en-BD-Setup.exe" -DestinationPath $zipDst -CompressionLevel Optimal
+          $zipHash = (Get-FileHash $zipDst -Algorithm SHA256).Hash
+          Set-Content -Path "dist\$zipName.sha256" -Value "$zipHash  $zipName"
+
+      - name: Upload final release ZIP and architecture DLLs
         uses: actions/upload-artifact@v7
         with:
           name: en-BD-Setup
           path: |
+            dist/en-BD-Setup-V1.0.1f.zip
+            dist/en-BD-Setup-V1.0.1f.zip.sha256
             dist/en-BD-Setup.exe
             dist/en-BD-Setup.exe.sha256
             build/kbd/x86/kbdusbd.dll
@@ -121,6 +130,6 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            dist/en-BD-Setup.exe
-            dist/en-BD-Setup.exe.sha256
+            dist/en-BD-Setup-V1.0.1f.zip
+            dist/en-BD-Setup-V1.0.1f.zip.sha256
           generate_release_notes: true

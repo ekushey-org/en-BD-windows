@@ -84,6 +84,9 @@ namespace EnBdSetup
 
         private static string FindOrAllocateKlid(RegistryKey layoutsRoot)
         {
+            string suffix = Constants.InputLanguageLcidHex.ToLowerInvariant();
+            string matchedLegacy = null;
+
             foreach (string subName in layoutsRoot.GetSubKeyNames())
             {
                 using (RegistryKey sub = layoutsRoot.OpenSubKey(subName))
@@ -92,15 +95,22 @@ namespace EnBdSetup
                     string file = sub.GetValue("Layout File") as string;
                     if (string.Equals(file, Constants.KeyboardLayoutFile, StringComparison.OrdinalIgnoreCase))
                     {
-                        return subName.ToLowerInvariant();
+                        string lower = subName.ToLowerInvariant();
+                        if (lower.EndsWith(suffix, StringComparison.Ordinal))
+                            return lower;
+                        if (matchedLegacy == null)
+                            matchedLegacy = lower;
                     }
                 }
             }
 
-            // Allocate next free custom KLID in a0000409 .. a0ff0409
+            if (matchedLegacy != null)
+                return matchedLegacy;
+
+            // Allocate next free custom KLID in a0000809 .. a0ff0809
             for (int idx = 0; idx <= 0xFF; idx++)
             {
-                string candidate = string.Format(CultureInfo.InvariantCulture, "a0{0:x2}0409", idx);
+                string candidate = string.Format(CultureInfo.InvariantCulture, "a0{0:x2}{1}", idx, suffix);
                 using (RegistryKey existing = layoutsRoot.OpenSubKey(candidate))
                 {
                     if (existing == null)
@@ -139,13 +149,13 @@ namespace EnBdSetup
                 }
             }
 
-            // Reuse existing valid MSKLC-range custom Layout Id (00c0..00ff) if not conflicting
+            // Reuse existing valid custom Layout Id (00c0..00ff) if not conflicting
             if (existingOwnId >= 0x00C0 && existingOwnId <= 0x00FF && !usedIds.Contains(existingOwnId))
             {
                 return string.Format(CultureInfo.InvariantCulture, "{0:x4}", existingOwnId);
             }
 
-            // Allocate first unused custom Layout Id in 00c0..00ff (MSKLC standard)
+            // Allocate first unused custom Layout Id in 00c0..00ff
             for (int id = 0x00C0; id <= 0x00FF; id++)
             {
                 if (!usedIds.Contains(id))
@@ -155,6 +165,33 @@ namespace EnBdSetup
             }
 
             throw new InvalidOperationException("No free custom Layout Id (00c0-00ff) available.");
+        }
+
+        private static void CleanupStaleKeyboardSubkeys(RegistryKey layoutsRoot, string keepKlid, Action<string> log)
+        {
+            foreach (string subName in layoutsRoot.GetSubKeyNames())
+            {
+                if (string.Equals(subName, keepKlid, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                bool ownsDll = false;
+                using (RegistryKey sub = layoutsRoot.OpenSubKey(subName))
+                {
+                    if (sub != null)
+                    {
+                        string file = sub.GetValue("Layout File") as string;
+                        if (string.Equals(file, Constants.KeyboardLayoutFile, StringComparison.OrdinalIgnoreCase))
+                            ownsDll = true;
+                    }
+                }
+
+                if (ownsDll)
+                {
+                    layoutsRoot.DeleteSubKeyTree(subName, false);
+                    if (log != null)
+                        log("Removed previous keyboard layout KLID entry (" + subName + ").");
+                }
+            }
         }
 
         public static string InstallKeyboardLayout(Action<string> log)
@@ -190,6 +227,7 @@ namespace EnBdSetup
 
                 string klid = FindOrAllocateKlid(layoutsRoot);
                 string layoutId = FindOrAllocateLayoutId(layoutsRoot, klid);
+                CleanupStaleKeyboardSubkeys(layoutsRoot, klid, log);
 
                 using (RegistryKey kbdKey = layoutsRoot.CreateSubKey(klid))
                 {

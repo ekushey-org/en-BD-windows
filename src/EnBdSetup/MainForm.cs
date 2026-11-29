@@ -101,8 +101,8 @@ namespace EnBdSetup
             var lblSummary = new Label
             {
                 Text =
-                    "• ৳ (BDT), Lakh/Crore, DD/MM/YYYY, 12-hr AM/PM, Metric, A4\r\n" +
-                    "• Default keyboard: US with Taka sign",
+                    "• Regional format: en-BD (৳, Lakh/Crore, DD/MM/YYYY, 12-hr AM/PM, Metric, A4)\r\n" +
+                    "• Input & spellcheck: en-GB • Keyboard: US with Taka sign",
                 UseMnemonic = false,
                 AutoSize = true,
                 Dock = DockStyle.Fill,

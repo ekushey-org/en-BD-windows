@@ -190,7 +190,7 @@ if ($isSingleLang) {
 $packStatus = Get-EnGbPackStatus
 Write-Output ('Checking English (United Kingdom) [en-GB] language pack status: ' + $packStatus)
 if ($packStatus -match 'LpCab|LXP|RegistryMUI') {
-    Write-Output ('English (United Kingdom) [en-GB] display language pack is already installed (' + $packStatus + ').')
+    Write-Output ('English (United Kingdom) [en-GB] language pack is already installed (' + $packStatus + ').')
     Write-Output '[ENBD_PREREQ_OK]'
     exit 0
 }
@@ -198,7 +198,7 @@ if ($packStatus -match 'LpCab|LXP|RegistryMUI') {
 if (Get-Command Install-Language -ErrorAction SilentlyContinue) {
     for ($attempt = 1; $attempt -le 2; $attempt++) {
         if ($attempt -eq 1) {
-            Write-Output 'Downloading English (United Kingdom) [en-GB] display language pack for en-BD...'
+            Write-Output 'Downloading English (United Kingdom) [en-GB] language pack for en-GB input & spellcheck...'
         } else {
             Write-Output 'Retrying English (United Kingdom) [en-GB] language pack download in 10 seconds...'
             Start-Sleep -Seconds 10
@@ -211,7 +211,7 @@ if (Get-Command Install-Language -ErrorAction SilentlyContinue) {
         $packStatus = Get-EnGbPackStatus
         Write-Output ('Post-attempt ' + $attempt + ' en-GB language pack status: ' + $packStatus)
         if ($packStatus -match 'LpCab|LXP|RegistryMUI') {
-            Write-Output ('Installed English (United Kingdom) [en-GB] display language pack (' + $packStatus + ').')
+            Write-Output ('Installed English (United Kingdom) [en-GB] language pack (' + $packStatus + ').')
             if (Get-Command Add-WindowsCapability -ErrorAction SilentlyContinue) {
                 Write-Output 'Adding lightweight en-GB basic typing / spellcheck capability...'
                 try {
@@ -224,12 +224,12 @@ if (Get-Command Install-Language -ErrorAction SilentlyContinue) {
             exit 0
         }
     }
-    Write-Output 'ERROR: Could not download English (United Kingdom) [en-GB] display language pack.'
+    Write-Output 'ERROR: Could not download English (United Kingdom) [en-GB] language pack.'
     exit 2
 }
 
 if (Get-Command Add-WindowsCapability -ErrorAction SilentlyContinue) {
-    Write-Output 'Downloading en-GB basic typing capability for en-BD...'
+    Write-Output 'Downloading en-GB basic typing / spellcheck capability...'
     $basicOk = $false
     try {
         Add-WindowsCapability -Online -Name 'Language.Basic~~~en-GB~0.0.1.0' -ErrorAction Stop | Out-Null
@@ -253,7 +253,7 @@ exit 0
             if (exitCode == 2)
             {
                 throw new InvalidOperationException(
-                    "Could not download the English (United Kingdom) [en-GB] display language pack required for English (Bangladesh) [en-BD]. " +
+                    "Could not download the English (United Kingdom) [en-GB] language pack required for English input and spellchecking. " +
                     "Please verify your internet connection and Windows Update service, then run the installer again. " +
                     "No system settings were changed.");
             }
@@ -281,15 +281,51 @@ $klidUpper  = '" + klid.ToUpperInvariant() + @"'
 
 $preloadPath    = 'HKCU:\Keyboard Layout\Preload'
 $substPath      = 'HKCU:\Keyboard Layout\Substitutes'
+$intlPath       = 'HKCU:\Control Panel\International'
+$geoPath        = 'HKCU:\Control Panel\International\Geo'
 $defPreloadPath = 'Registry::HKEY_USERS\.DEFAULT\Keyboard Layout\Preload'
 $defSubstPath   = 'Registry::HKEY_USERS\.DEFAULT\Keyboard Layout\Substitutes'
+$defIntlPath    = 'Registry::HKEY_USERS\.DEFAULT\Control Panel\International'
+$defGeoPath     = 'Registry::HKEY_USERS\.DEFAULT\Control Panel\International\Geo'
 $userProfRoot   = 'HKCU:\Control Panel\International\User Profile'
 $userProfBak    = 'HKCU:\Control Panel\International\User Profile System Backup'
-$userProfEnBd   = Join-Path $userProfRoot 'en-BD'
-$userProfBakBd  = Join-Path $userProfBak  'en-BD'
 
 if (-not (Test-Path $preloadPath)) { New-Item -Path $preloadPath -Force | Out-Null }
 if (-not (Test-Path $substPath))   { New-Item -Path $substPath -Force | Out-Null }
+
+function Get-CultureOptOutState {
+    try {
+        if (Get-Command Get-WinCultureFromLanguageListOptOut -ErrorAction SilentlyContinue) {
+            return [bool](Get-WinCultureFromLanguageListOptOut)
+        }
+    } catch { }
+    $p = Get-ItemProperty -Path $userProfRoot -Name 'HttpAcceptLanguageOptOut' -ErrorAction SilentlyContinue
+    return ($p -and ([int]$p.HttpAcceptLanguageOptOut -ne 0))
+}
+
+function Set-CultureOptOutState([bool]$optOut) {
+    if (Get-Command Set-WinCultureFromLanguageListOptOut -ErrorAction SilentlyContinue) {
+        try {
+            Set-WinCultureFromLanguageListOptOut -OptOut $optOut -ErrorAction Stop
+            return
+        } catch { }
+    }
+    if (-not (Test-Path $userProfRoot)) { New-Item -Path $userProfRoot -Force | Out-Null }
+    New-ItemProperty -Path $userProfRoot -Name 'HttpAcceptLanguageOptOut' -Value ($(if ($optOut) { 1 } else { 0 })) -PropertyType DWord -Force | Out-Null
+}
+
+function Snapshot-IntlValues([string]$regDrivePath) {
+    $snap = [ordered]@{}
+    if (-not (Test-Path $regDrivePath)) { return $snap }
+    $props = Get-ItemProperty -Path $regDrivePath -ErrorAction SilentlyContinue
+    if (-not $props) { return $snap }
+    foreach ($p in $props.PSObject.Properties) {
+        if ($p.Name -notlike 'PS*') {
+            $snap[$p.Name] = [string]$p.Value
+        }
+    }
+    return $snap
+}
 
 # 1. Back up current international, display language & keyboard settings once before first install
 $existingList = @()
@@ -299,6 +335,7 @@ if (-not (Test-Path $backupPath)) {
     try {
         $origCulture = (Get-Culture).Name
         $origGeo     = (Get-WinHomeLocation).GeoId
+        $origOptOut  = Get-CultureOptOutState
         $origSysUi   = ''
         try {
             if (Get-Command Get-SystemPreferredUILanguage -ErrorAction SilentlyContinue) {
@@ -346,12 +383,14 @@ if (-not (Test-Path $backupPath)) {
         $backup = [PSCustomObject]@{
             Culture       = $origCulture
             GeoId         = $origGeo
+            CultureOptOut = $origOptOut
             SystemUiLang  = $origSysUi
             UiOverride    = $origUiOver
             PreferredUi   = $origPrefUi
             Languages     = $origList
             Preload       = $origPreload
             Subst         = $origSubst
+            DefIntl       = (Snapshot-IntlValues $defIntlPath)
         }
         $backup | ConvertTo-Json -Depth 6 | Set-Content -Path $backupPath -Encoding UTF8
         Write-Output 'Backed up previous language, region, and keyboard settings.'
@@ -360,7 +399,7 @@ if (-not (Test-Path $backupPath)) {
     }
 }
 
-# 2. Verify English (United Kingdom) [en-GB] display language pack presence (already ensured before install)
+# 2. Check English (United Kingdom) [en-GB] language pack availability for en-GB input & spellcheck
 function Get-EnGbPackStatus {
     try {
         if (Get-Command Get-InstalledLanguage -ErrorAction SilentlyContinue) {
@@ -389,7 +428,7 @@ if ($isSingleLang) {
     $packStatus = Get-EnGbPackStatus
     $hasEnGb = ($packStatus -match 'LpCab|LXP|RegistryMUI')
     if (-not $hasEnGb -and (Get-Command Install-Language -ErrorAction SilentlyContinue)) {
-        Write-Output 'ERROR: en-GB display language pack is missing.'
+        Write-Output 'ERROR: en-GB language pack is missing.'
         exit 2
     }
 }
@@ -397,7 +436,6 @@ if ($isSingleLang) {
 function Set-EnGbDisplayLanguage {
     if ($isSingleLang -or (-not $hasEnGb)) { return }
 
-    # 1. System-wide preferred UI language (HKLM\...\MUI\Settings)
     if (Get-Command Set-SystemPreferredUILanguage -ErrorAction SilentlyContinue) {
         try {
             Set-SystemPreferredUILanguage -Language 'en-GB' -ErrorAction Stop
@@ -406,177 +444,61 @@ function Set-EnGbDisplayLanguage {
         }
     }
 
-    # 2. User display language override (activates en-GB / shown as English (en-BD) immediately on next sign-in)
     try {
         Set-WinUILanguageOverride -Language 'en-GB'
     } catch {
         Write-Output ('Note setting user UI language override to en-GB: ' + $_.Exception.Message)
     }
 
-    # 3. Also ensure HKCU PreferredUILanguagesPending = @('en-GB') matches native Windows 11 Settings behavior
     try {
         New-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'PreferredUILanguagesPending' -Value ([string[]]@('en-GB')) -PropertyType MultiString -Force | Out-Null
     } catch {
         Write-Output ('Note writing PreferredUILanguagesPending: ' + $_.Exception.Message)
     }
-
-    # Read back final display language state into the log for verification
-    $sysNow = ''
-    try { if (Get-Command Get-SystemPreferredUILanguage -ErrorAction SilentlyContinue) { $sysNow = [string](Get-SystemPreferredUILanguage) } } catch { }
-    $ovNow = ''
-    try { $ovObj = Get-WinUILanguageOverride; if ($ovObj) { $ovNow = [string]$ovObj.Name } } catch { }
-    Write-Output ('Activated en-GB display language for English (en-BD) [SystemUI=' + $sysNow + ', Override=' + $ovNow + '].')
 }
 
-# 3. Activate en-BD Regional Format & Bangladesh Home Location (GeoId 23)
-Write-Output 'Activating English (Bangladesh) [en-BD] regional format...'
-Set-Culture -CultureInfo 'en-BD'
-Set-WinHomeLocation -GeoId 23
-
-# Clear any stale default input method override and stale substitutes
+# 3. Clear any stale default input method override and stale substitutes (including V1.0.1e a0xx0409)
 try { Set-WinDefaultInputMethodOverride } catch { }
 $staleSubst = Get-ItemProperty -Path $substPath -ErrorAction SilentlyContinue
 if ($staleSubst) {
     foreach ($p in $staleSubst.PSObject.Properties) {
-        if ($p.Name -notlike 'PS*' -and ([string]$p.Value) -match '^a0[0-9a-fA-F]{2}0409$') {
-            Remove-ItemProperty -Path $substPath -Name $p.Name -ErrorAction SilentlyContinue
+        if ($p.Name -notlike 'PS*') {
+            $vStr = [string]$p.Value
+            if ($vStr -match '^a0[0-9a-fA-F]{2}(0409|0809)$' -or $p.Name -ieq '00000409' -or $p.Name -ieq 'd0000409' -or $p.Name -ieq '00000809' -or $p.Name -ieq 'd0000809' -or $p.Name -ieq '00004009') {
+                Remove-ItemProperty -Path $substPath -Name $p.Name -ErrorAction SilentlyContinue
+            }
         }
     }
 }
-Remove-ItemProperty -Path $substPath -Name '00000409' -ErrorAction SilentlyContinue
-Remove-ItemProperty -Path $substPath -Name 'd0000409' -ErrorAction SilentlyContinue
-Remove-ItemProperty -Path $substPath -Name '00000809' -ErrorAction SilentlyContinue
-Remove-ItemProperty -Path $substPath -Name 'd0000809' -ErrorAction SilentlyContinue
-Remove-ItemProperty -Path $substPath -Name '00004009' -ErrorAction SilentlyContinue
 
-# Helper: build Pass-1 user language list with untouched en-BD first + existing non-English languages
-function Invoke-Pass1EnBd {
-    $enBdInit  = New-WinUserLanguageList -Language 'en-BD'
-    $pass1List = New-Object 'System.Collections.Generic.List[Microsoft.InternationalSettings.Commands.WinUserLanguage]'
-    $pass1List.Add($enBdInit[0])
+# 4. Set en-GB (0809) as the single English input language with US with Taka sign (<0809>:<KLID>)
+#    so applications recognise British English for spellchecking while keeping all non-English
+#    languages (such as bn-BD) and stripping en-US / en-IN / legacy en-BD typing entries.
+$targetTip = '0809:' + $klidUpper
+$substSlot = 'd0000809'
+
+try {
+    $enGbList = New-WinUserLanguageList -Language 'en-GB'
+    $enGbLang = $enGbList[0]
+    $enGbLang.InputMethodTips.Clear()
+    $enGbLang.InputMethodTips.Add($targetTip)
+
+    $newLangList = New-Object 'System.Collections.Generic.List[Microsoft.InternationalSettings.Commands.WinUserLanguage]'
+    $newLangList.Add($enGbLang)
     foreach ($lang in $existingList) {
         if ($lang.LanguageTag -notlike 'en*') {
-            $pass1List.Add($lang)
+            $newLangList.Add($lang)
         }
     }
-    Set-WinUserLanguageList -LanguageList $pass1List -Force
-}
-
-# Helper: discover Windows' real TransientLangId for en-BD (e.g. 2000, 2400, ...)
-function Get-EnBdTransientLangId {
-    if (Test-Path $userProfEnBd) {
-        $prof = Get-ItemProperty -Path $userProfEnBd -ErrorAction SilentlyContinue
-        if ($prof -and ($null -ne $prof.TransientLangId)) {
-            $tid = [int]$prof.TransientLangId
-            if ($tid -gt 0) {
-                return ('{0:X4}' -f $tid)
-            }
-        }
-    }
-    try {
-        $live = $null
-        foreach ($entry in @(Get-WinUserLanguageList)) {
-            if ($entry -and ($entry.LanguageTag -ieq 'en-BD')) { $live = $entry; break }
-        }
-        if ($live -and $live.InputMethodTips -and $live.InputMethodTips.Count -gt 0) {
-            $first = [string]$live.InputMethodTips[0]
-            if ($first -match '^([0-9A-Fa-f]{4}):') {
-                return $Matches[1].ToUpperInvariant()
-            }
-        }
-    } catch { }
-    return $null
-}
-
-# 4. Pass 1: Register en-BD untouched so Windows allocates its TransientLangId cleanly
-try {
-    Invoke-Pass1EnBd
+    Set-WinUserLanguageList -LanguageList $newLangList -Force
+    Write-Output ('Configured en-GB input language with tip ' + $targetTip + ' (US with Taka sign).')
 } catch {
     Write-Output ('Note: User language list not updated (e.g. Server Core): ' + $_.Exception.Message)
-    Set-EnGbDisplayLanguage
-    Write-Output '[ENBD_CONFIG_OK]'
-    exit 0
 }
 
-$transientHex = Get-EnBdTransientLangId
-$liveList     = @(Get-WinUserLanguageList)
-$enBdLive     = $null; foreach ($entry in $liveList) { if ($entry -and ($entry.LanguageTag -ieq 'en-BD')) { $enBdLive = $entry; break } }
-$pass1Tips    = if ($enBdLive) { @($enBdLive.InputMethodTips) } else { @() }
-Write-Output ('Pass 1 en-BD TransientLangId: ' + $(if ($transientHex) { $transientHex } else { 'none' }) + ', tips: ' + ($pass1Tips -join ', '))
-
-if (-not $transientHex) {
-    Write-Output 'Could not determine TransientLangId for en-BD; keeping Pass 1 regional configuration.'
-    Set-EnGbDisplayLanguage
-    Write-Output '[ENBD_CONFIG_OK]'
-    exit 0
-}
-
-# 5. Pass 2: Attach US with Taka sign (<TransientLangId>:<KLID>) to the live en-BD language entry
-$targetTip = $transientHex + ':' + $klidUpper
-$accepted  = $false
-
-if ($enBdLive) {
-    try {
-        Write-Output ('Pass 2 attaching keyboard tip ' + $targetTip + ' (US with Taka sign)...')
-        $enBdLive.InputMethodTips.Clear()
-        $enBdLive.InputMethodTips.Add($targetTip)
-
-        $pass2List = New-Object 'System.Collections.Generic.List[Microsoft.InternationalSettings.Commands.WinUserLanguage]'
-        foreach ($l in $liveList) { $pass2List.Add($l) }
-        Set-WinUserLanguageList -LanguageList $pass2List -Force
-
-        $verifyEntry = $null; foreach ($entry in @(Get-WinUserLanguageList)) { if ($entry -and ($entry.LanguageTag -ieq 'en-BD')) { $verifyEntry = $entry; break } }
-        $verifyTips  = if ($verifyEntry) { @($verifyEntry.InputMethodTips) } else { @() }
-        Write-Output ('Pass 2 read-back tips for en-BD: ' + ($verifyTips -join ', '))
-
-        foreach ($t in $verifyTips) {
-            if ([string]$t -ieq $targetTip) {
-                $accepted = $true
-                break
-            }
-        }
-    } catch {
-        Write-Output ('Pass 2 API note: ' + $_.Exception.Message)
-    }
-}
-
-$tidLower  = $transientHex.ToLowerInvariant()
-$substSlot = 'd000' + $tidLower
-
-if ($accepted) {
-    Write-Output ('Configured en-BD with US with Taka sign [' + $targetTip + '].')
-} else {
-    Write-Output ('Synchronizing en-BD TransientLangId (' + $transientHex + ') keyboard tip directly...')
-    try { Invoke-Pass1EnBd } catch { }
-
-    $recheckedTid = Get-EnBdTransientLangId
-    if ($recheckedTid) {
-        $transientHex = $recheckedTid
-        $tidLower     = $transientHex.ToLowerInvariant()
-        $targetTip    = $transientHex + ':' + $klidUpper
-        $substSlot    = 'd000' + $tidLower
-    }
-
-    foreach ($profKey in @($userProfEnBd, $userProfBakBd)) {
-        if (Test-Path $profKey) {
-            $props = Get-ItemProperty -Path $profKey -ErrorAction SilentlyContinue
-            if ($props) {
-                foreach ($p in $props.PSObject.Properties) {
-                    if ($p.Name -imatch ('^' + [regex]::Escape($transientHex) + ':[0-9A-Fa-f]{8}$')) {
-                        Remove-ItemProperty -Path $profKey -Name $p.Name -ErrorAction SilentlyContinue
-                    }
-                }
-            }
-            New-ItemProperty -Path $profKey -Name $targetTip -Value 1 -PropertyType DWord -Force | Out-Null
-        }
-    }
-}
-
-# 6. Purge phantom US (00000409) / UK (00000809) keyboards from HKCU Preload & stale User Profile subkeys
-#    so ONLY en-BD (US with Taka sign) + any non-English languages appear in Win+Spacebar.
-$preloadObj = Get-ItemProperty -Path $preloadPath -ErrorAction SilentlyContinue
+# 5. Purge phantom US (00000409) / UK (00000809) / legacy en-BD transient entries from HKCU Preload & User Profile
+$preloadObj  = Get-ItemProperty -Path $preloadPath -ErrorAction SilentlyContinue
 $keptPreload = New-Object 'System.Collections.Generic.List[string]'
-$foundEnBdSlot = $null
 
 if ($preloadObj) {
     $orderedProps = $preloadObj.PSObject.Properties |
@@ -587,26 +509,16 @@ if ($preloadObj) {
         $val = ([string]$p.Value).Trim().ToLowerInvariant()
         if ([string]::IsNullOrWhiteSpace($val)) { continue }
 
-        # Drop phantom US/UK base layouts and any stale a0xx0409 direct entries
-        if ($val -in @('00000409', 'd0000409', '00000809', 'd0000809', '00004009')) { continue }
-        if ($val -match '^a0[0-9a-f]{2}0409$') { continue }
+        # Drop standard US/UK base/subst slots and any custom a0xx0409/a0xx0809 slots (re-added cleanly at slot 1)
+        if ($val -in @('00000409', 'd0000409', '00000809', 'd0000809', '00004009', $substSlot, $klidLower)) { continue }
+        if ($val -match '^a0[0-9a-f]{2}(0409|0809)$') { continue }
 
-        if ($val -match ('^d0[0-9a-f]{2}' + [regex]::Escape($tidLower) + '$')) {
-            if (-not $foundEnBdSlot) { $foundEnBdSlot = $val }
-            continue
-        }
-        if ($val -eq ('0000' + $tidLower)) {
-            continue
-        }
         if (-not $keptPreload.Contains($val)) {
             $keptPreload.Add($val)
         }
     }
 }
 
-if ($foundEnBdSlot) { $substSlot = $foundEnBdSlot }
-
-# Rewrite HKCU\Keyboard Layout\Preload cleanly with en-BD transient slot at position 1
 if ($preloadObj) {
     foreach ($p in $preloadObj.PSObject.Properties) {
         if ($p.Name -match '^[0-9]+$') {
@@ -622,9 +534,9 @@ foreach ($otherVal in $keptPreload) {
 }
 Set-ItemProperty -Path $substPath -Name $substSlot -Value $klidLower
 
-# Remove any leftover en-US / en-GB subkeys in User Profile so CTFMON does not resurrect ghost US/UK layouts
+# Clean stale en-US and en-BD subkeys from User Profile so ghost entries never return
 foreach ($rootKey in @($userProfRoot, $userProfBak)) {
-    foreach ($staleLang in @('en-US', 'en-GB')) {
+    foreach ($staleLang in @('en-US', 'en-BD')) {
         $stalePath = Join-Path $rootKey $staleLang
         if (Test-Path $stalePath) {
             Remove-Item -Path $stalePath -Recurse -Force -ErrorAction SilentlyContinue
@@ -632,49 +544,155 @@ foreach ($rootKey in @($userProfRoot, $userProfBak)) {
     }
 }
 
-# Set default input method override to en-BD's US with Taka sign tip
 try {
     Set-WinDefaultInputMethodOverride -InputTip $targetTip
 } catch { }
 
 Write-Output ('Cleaned Preload (' + $substSlot + ' -> ' + $klidLower + ') and set default keyboard to ' + $targetTip + '.')
 
-# 7. Sync settings to Welcome screen & New user accounts so HKEY_USERS\.DEFAULT never re-injects ghost US keyboard
-$copiedToSystem = $false
-if (Get-Command Copy-UserInternationalSettingsToSystem -ErrorAction SilentlyContinue) {
-    try {
-        Copy-UserInternationalSettingsToSystem -WelcomeScreen $true -NewUser $true -ErrorAction Stop
-        $copiedToSystem = $true
-        Write-Output 'Copied en-BD and US with Taka sign settings to Welcome screen and new user accounts.'
-    } catch {
-        Write-Output ('Note copying settings to Welcome screen: ' + $_.Exception.Message)
+# 6. Opt out of language-list culture override and activate en-BD Regional Format + Bangladesh GeoId (23)
+Set-CultureOptOutState -optOut $true
+Set-Culture -CultureInfo 'en-BD'
+Set-WinHomeLocation -GeoId 23
+Write-Output 'Activated en-BD Regional Format (12-hr AM/PM, DD/MM/YYYY, Taka, Lakh/Crore) with culture opt-out enabled.'
+
+# Helper to write en-BD regional format (12-hour AM/PM time, DD/MM/YYYY, Taka, Lakh/Crore, A4, Metric)
+# and en-GB + US with Taka sign keyboard into any loaded user hive root (e.g. Registry::HKEY_USERS\.DEFAULT or HKLM\TempDefUser)
+function Apply-EnBdHiveSettings([string]$hiveRoot) {
+    $hIntl    = Join-Path $hiveRoot 'Control Panel\International'
+    $hGeo     = Join-Path $hiveRoot 'Control Panel\International\Geo'
+    $hPreload = Join-Path $hiveRoot 'Keyboard Layout\Preload'
+    $hSubst   = Join-Path $hiveRoot 'Keyboard Layout\Substitutes'
+    $hProfEn  = Join-Path $hiveRoot 'Control Panel\International\User Profile\en-GB'
+
+    if (-not (Test-Path $hIntl))    { New-Item -Path $hIntl    -Force | Out-Null }
+    if (-not (Test-Path $hGeo))     { New-Item -Path $hGeo     -Force | Out-Null }
+    if (-not (Test-Path $hPreload)) { New-Item -Path $hPreload -Force | Out-Null }
+    if (-not (Test-Path $hSubst))   { New-Item -Path $hSubst   -Force | Out-Null }
+    if (-not (Test-Path $hProfEn))  { New-Item -Path $hProfEn  -Force | Out-Null }
+
+    # Regional locale & 12-hour AM/PM clock + DD/MM/YYYY + Taka + Lakh/Crore + A4 + Metric
+    Set-ItemProperty -Path $hIntl -Name 'Locale'           -Value '00000809'        -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'LocaleName'       -Value 'en-BD'           -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sCountry'         -Value 'Bangladesh'      -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iCountry'         -Value '880'             -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sCurrency'        -Value ([char]0x09F3)  -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iCurrDigits'      -Value '2'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iCurrency'        -Value '0'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iNegCurr'         -Value '1'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sDecimal'         -Value '.'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sThousand'        -Value ','               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sGrouping'        -Value '3;2;0'           -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sMonDecimalSep'   -Value '.'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sMonThousandSep'  -Value ','               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sMonGrouping'     -Value '3;2;0'           -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sNativeDigits'    -Value '0123456789'      -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'NumShape'         -Value '1'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sDate'            -Value '/'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sShortDate'       -Value 'dd/MM/yyyy'      -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sLongDate'        -Value 'dddd, d MMMM yyyy' -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sTime'            -Value ':'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sShortTime'       -Value 'h:mm tt'         -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'sTimeFormat'      -Value 'h:mm:ss tt'      -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iTime'            -Value '0'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iTimePrefix'      -Value '0'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iTLZero'          -Value '0'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 's1159'            -Value 'AM'              -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 's2359'            -Value 'PM'              -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iFirstDayOfWeek'  -Value '6'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iMeasure'         -Value '0'               -Force | Out-Null
+    Set-ItemProperty -Path $hIntl -Name 'iPaperSize'       -Value '9'               -Force | Out-Null
+
+    Set-ItemProperty -Path $hGeo  -Name 'Nation'           -Value '23'              -Force | Out-Null
+
+    # Keyboard layout (US with Taka sign on slot 1)
+    $pObj = Get-ItemProperty -Path $hPreload -ErrorAction SilentlyContinue
+    if ($pObj) {
+        foreach ($prop in $pObj.PSObject.Properties) {
+            if ($prop.Name -match '^[0-9]+$') {
+                Remove-ItemProperty -Path $hPreload -Name $prop.Name -ErrorAction SilentlyContinue
+            }
+        }
     }
-}
+    Set-ItemProperty -Path $hPreload -Name '1' -Value $substSlot -Force | Out-Null
 
-if (-not $copiedToSystem) {
-    # Fallback for Windows 10 / LTSC 2021 / Windows Server 2019-2022 without Copy-UserInternationalSettingsToSystem
-    try {
-        if (-not (Test-Path $defPreloadPath)) { New-Item -Path $defPreloadPath -Force | Out-Null }
-        if (-not (Test-Path $defSubstPath))   { New-Item -Path $defSubstPath -Force | Out-Null }
-
-        $defObj = Get-ItemProperty -Path $defPreloadPath -ErrorAction SilentlyContinue
-        if ($defObj) {
-            foreach ($p in $defObj.PSObject.Properties) {
-                if ($p.Name -match '^[0-9]+$') {
-                    Remove-ItemProperty -Path $defPreloadPath -Name $p.Name -ErrorAction SilentlyContinue
+    $sObj = Get-ItemProperty -Path $hSubst -ErrorAction SilentlyContinue
+    if ($sObj) {
+        foreach ($prop in $sObj.PSObject.Properties) {
+            if ($prop.Name -notlike 'PS*') {
+                $vStr = [string]$prop.Value
+                if ($vStr -match '^a0[0-9a-fA-F]{2}(0409|0809)$' -or $prop.Name -ieq '00000409' -or $prop.Name -ieq 'd0000409' -or $prop.Name -ieq '00000809' -or $prop.Name -ieq 'd0000809' -or $prop.Name -ieq '00004009') {
+                    Remove-ItemProperty -Path $hSubst -Name $prop.Name -ErrorAction SilentlyContinue
                 }
             }
         }
-        Set-ItemProperty -Path $defPreloadPath -Name '1' -Value $substSlot
-        Set-ItemProperty -Path $defSubstPath -Name $substSlot -Value $klidLower
-        Write-Output 'Synchronized Welcome screen (.DEFAULT) keyboard layout to US with Taka sign.'
-    } catch {
-        Write-Output ('Note updating .DEFAULT keyboard preload: ' + $_.Exception.Message)
+    }
+    Set-ItemProperty -Path $hSubst -Name $substSlot -Value $klidLower -Force | Out-Null
+
+    # User Profile tip under en-GB
+    $enProps = Get-ItemProperty -Path $hProfEn -ErrorAction SilentlyContinue
+    if ($enProps) {
+        foreach ($prop in $enProps.PSObject.Properties) {
+            if ($prop.Name -like '0809:*') {
+                Remove-ItemProperty -Path $hProfEn -Name $prop.Name -ErrorAction SilentlyContinue
+            }
+        }
+    }
+    New-ItemProperty -Path $hProfEn -Name $targetTip -Value 1 -PropertyType DWord -Force | Out-Null
+
+    foreach ($staleLang in @('en-US', 'en-BD')) {
+        $stalePath = Join-Path (Join-Path $hiveRoot 'Control Panel\International\User Profile') $staleLang
+        if (Test-Path $stalePath) {
+            Remove-Item -Path $stalePath -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
-# 8. Activate en-GB display language LAST (after Set-WinUserLanguageList & Copy-UserInternationalSettingsToSystem)
-#    so neither the language list update nor Copy-UserInternationalSettingsToSystem can revert it to en-US.
+# 7. Sync settings to Welcome screen & New user accounts across Windows 10, LTSC & Windows 11
+if (Get-Command Copy-UserInternationalSettingsToSystem -ErrorAction SilentlyContinue) {
+    try {
+        Copy-UserInternationalSettingsToSystem -WelcomeScreen $true -NewUser $true -ErrorAction Stop
+        Write-Output 'Copied international settings to Welcome screen and New User template.'
+    } catch {
+        Write-Output ('Note from Copy-UserInternationalSettingsToSystem: ' + $_.Exception.Message)
+    }
+}
+
+# Explicitly enforce 12-hr AM/PM en-BD format & US with Taka sign on .DEFAULT (Welcome / Lock screen)
+try {
+    Apply-EnBdHiveSettings 'Registry::HKEY_USERS\.DEFAULT'
+    Write-Output 'Applied 12-hr AM/PM en-BD regional settings and US with Taka sign to Welcome screen (.DEFAULT).'
+} catch {
+    Write-Output ('Note updating .DEFAULT hive: ' + $_.Exception.Message)
+}
+
+# Also apply to C:\Users\Default\NTUSER.DAT so newly created user accounts inherit it automatically
+$defaultNtUser = Join-Path $env:SystemDrive 'Users\Default\NTUSER.DAT'
+if (Test-Path $defaultNtUser) {
+    $tempMount = 'HKLM\EnBdTempDefaultHive'
+    $loaded = $false
+    try {
+        & reg.exe load $tempMount $defaultNtUser >$null 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            $loaded = $true
+            Apply-EnBdHiveSettings ('Registry::' + $tempMount)
+            Write-Output 'Applied 12-hr AM/PM en-BD regional settings and US with Taka sign to Default User profile (NTUSER.DAT).'
+        } else {
+            Write-Output 'Note: Could not mount C:\Users\Default\NTUSER.DAT directly (may already be in use).'
+        }
+    } catch {
+        Write-Output ('Note updating NTUSER.DAT: ' + $_.Exception.Message)
+    } finally {
+        if ($loaded) {
+            [gc]::Collect()
+            [gc]::WaitForPendingFinalizers()
+            Start-Sleep -Milliseconds 200
+            & reg.exe unload $tempMount >$null 2>&1 | Out-Null
+        }
+    }
+}
+
+# 8. Activate en-GB display language LAST so user language list / system copy cannot overwrite it
 Set-EnGbDisplayLanguage
 Write-Output '[ENBD_CONFIG_OK]'
 ";
@@ -697,18 +715,34 @@ $preloadPath    = 'HKCU:\Keyboard Layout\Preload'
 $substPath      = 'HKCU:\Keyboard Layout\Substitutes'
 $defPreloadPath = 'Registry::HKEY_USERS\.DEFAULT\Keyboard Layout\Preload'
 $defSubstPath   = 'Registry::HKEY_USERS\.DEFAULT\Keyboard Layout\Substitutes'
-$userProfEnBd   = 'HKCU:\Control Panel\International\User Profile\en-BD'
-$userProfBackup = 'HKCU:\Control Panel\International\User Profile System Backup\en-BD'
+$defIntlPath    = 'Registry::HKEY_USERS\.DEFAULT\Control Panel\International'
+$userProfRoot   = 'HKCU:\Control Panel\International\User Profile'
+$userProfBak    = 'HKCU:\Control Panel\International\User Profile System Backup'
+$userProfEnBd   = Join-Path $userProfRoot 'en-BD'
+$userProfBackup = Join-Path $userProfBak  'en-BD'
 
 function Remove-EnBdSubstitutes([string]$path) {
     if (Test-Path $path) {
         $obj = Get-ItemProperty -Path $path -ErrorAction SilentlyContinue
         if ($obj) {
             foreach ($p in $obj.PSObject.Properties) {
-                if ($p.Name -notlike 'PS*' -and (([string]$p.Value) -match '^a0[0-9a-fA-F]{2}0409$' -or $p.Name -ieq '00000409' -or $p.Name -ieq 'd0000409')) {
-                    Remove-ItemProperty -Path $path -Name $p.Name -ErrorAction SilentlyContinue
+                if ($p.Name -notlike 'PS*') {
+                    $vStr = [string]$p.Value
+                    if ($vStr -match '^a0[0-9a-fA-F]{2}(0409|0809)$' -or $p.Name -ieq '00000409' -or $p.Name -ieq 'd0000409' -or $p.Name -ieq '00000809' -or $p.Name -ieq 'd0000809' -or $p.Name -ieq '00004009') {
+                        Remove-ItemProperty -Path $path -Name $p.Name -ErrorAction SilentlyContinue
+                    }
                 }
             }
+        }
+    }
+}
+
+function Restore-HiveIntl([string]$hIntl, $snapObj) {
+    if (-not $snapObj) { return }
+    if (-not (Test-Path $hIntl)) { New-Item -Path $hIntl -Force | Out-Null }
+    foreach ($p in $snapObj.PSObject.Properties) {
+        if ($p.Name -notlike 'PS*') {
+            Set-ItemProperty -Path $hIntl -Name $p.Name -Value ([string]$p.Value) -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -716,6 +750,13 @@ function Remove-EnBdSubstitutes([string]$path) {
 if (Test-Path $backupPath) {
     try {
         $b = Get-Content -Path $backupPath -Raw -Encoding UTF8 | ConvertFrom-Json
+
+        if ($null -ne $b.CultureOptOut) {
+            if (Get-Command Set-WinCultureFromLanguageListOptOut -ErrorAction SilentlyContinue) {
+                try { Set-WinCultureFromLanguageListOptOut -OptOut ([bool]$b.CultureOptOut) } catch { }
+            }
+        }
+
         if ($b.Culture -and ($b.Culture -ine 'en-BD')) {
             Set-Culture -CultureInfo $b.Culture
         } else {
@@ -736,7 +777,7 @@ if (Test-Path $backupPath) {
                 if ($item.Tips -and $item.Tips.Count -gt 0) {
                     $lang.InputMethodTips.Clear()
                     foreach ($t in $item.Tips) {
-                        if ([string]$t -notmatch ':A0[0-9A-Fa-f]{2}0409$') {
+                        if ([string]$t -notmatch ':A0[0-9A-Fa-f]{2}(0409|0809)$') {
                             $lang.InputMethodTips.Add([string]$t)
                         }
                     }
@@ -757,7 +798,7 @@ if (Test-Path $backupPath) {
         if (Test-Path $substPath) {
             if ($b.Subst) {
                 foreach ($p in $b.Subst.PSObject.Properties) {
-                    if ($p.Name -notlike 'PS*' -and ([string]$p.Value) -notmatch '^a0[0-9a-fA-F]{2}0409$') {
+                    if ($p.Name -notlike 'PS*' -and (([string]$p.Value) -notmatch '^a0[0-9a-fA-F]{2}(0409|0809)$')) {
                         Set-ItemProperty -Path $substPath -Name $p.Name -Value ([string]$p.Value)
                     }
                 }
@@ -768,7 +809,7 @@ if (Test-Path $backupPath) {
             if ($b.Preload) {
                 $validPreload = @()
                 foreach ($p in $b.Preload.PSObject.Properties) {
-                    if ($p.Name -match '^[0-9]+$' -and ([string]$p.Value) -notmatch '^a0[0-9a-fA-F]{2}0409$') {
+                    if ($p.Name -match '^[0-9]+$' -and (([string]$p.Value) -notmatch '^a0[0-9a-fA-F]{2}(0409|0809)$')) {
                         $validPreload += $p
                     }
                 }
@@ -791,14 +832,28 @@ if (Test-Path $backupPath) {
         Remove-Item -Path $userProfEnBd   -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item -Path $userProfBackup -Recurse -Force -ErrorAction SilentlyContinue
 
-        if (Get-Command Copy-UserInternationalSettingsToSystem -ErrorAction SilentlyContinue) {
-            try { Copy-UserInternationalSettingsToSystem -WelcomeScreen $true -NewUser $true } catch { }
-        } else {
+        if ($b.DefIntl) {
+            Restore-HiveIntl $defIntlPath $b.DefIntl
+        }
+
+        $defaultNtUser = Join-Path $env:SystemDrive 'Users\Default\NTUSER.DAT'
+        if ($b.DefIntl -and (Test-Path $defaultNtUser)) {
+            $tempMount = 'HKLM\EnBdTempDefaultRestore'
+            $loaded = $false
             try {
-                if (Test-Path $defPreloadPath) {
-                    Set-ItemProperty -Path $defPreloadPath -Name '1' -Value '00000409'
+                & reg.exe load $tempMount $defaultNtUser >$null 2>&1
+                if ($LASTEXITCODE -eq 0) {
+                    $loaded = $true
+                    Restore-HiveIntl ('Registry::' + $tempMount + '\Control Panel\International') $b.DefIntl
                 }
-            } catch { }
+            } catch { } finally {
+                if ($loaded) {
+                    [gc]::Collect()
+                    [gc]::WaitForPendingFinalizers()
+                    Start-Sleep -Milliseconds 200
+                    & reg.exe unload $tempMount >$null 2>&1 | Out-Null
+                }
+            }
         }
 
         if ($b.SystemUiLang -and (Get-Command Set-SystemPreferredUILanguage -ErrorAction SilentlyContinue)) {

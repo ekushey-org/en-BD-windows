@@ -1,8 +1,8 @@
 #include <winver.h>
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,0,1,0
- PRODUCTVERSION 1,0,1,0
+ FILEVERSION 1,0,1,6
+ PRODUCTVERSION 1,0,1,6
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -15,12 +15,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "ekushey.org"
             VALUE "FileDescription", "US with Taka sign Keyboard Layout"
-            VALUE "FileVersion", "1.0.1.0"
+            VALUE "FileVersion", "1.0.1.6"
             VALUE "InternalName", "kbdusbd.dll"
             VALUE "LegalCopyright", "Copyright (c) 2026 ekushey.org"
             VALUE "OriginalFilename", "kbdusbd.dll"
             VALUE "ProductName", "US with Taka sign"
-            VALUE "ProductVersion", "V1.0.1e"
+            VALUE "ProductVersion", "V1.0.1f"
         END
     END
     BLOCK "VarFileInfo"
