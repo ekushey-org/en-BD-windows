@@ -13,11 +13,11 @@
     <Company>ekushey.org</Company>
     <Description>Installs English (Bangladesh) [en-BD] locale and US with Taka sign keyboard layout.</Description>
     <Copyright>Copyright (c) 2026 ekushey.org</Copyright>
-    <VersionPrefix>1.0.1</VersionPrefix>
-    <InformationalVersion>V1.0.1f</InformationalVersion>
+    <VersionPrefix>1.0.2</VersionPrefix>
+    <InformationalVersion>V1.0.2</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <FileVersion>1.0.1.6</FileVersion>
-    <AssemblyVersion>1.0.1.6</AssemblyVersion>
+    <FileVersion>1.0.2.0</FileVersion>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
     <LangVersion>7.3</LangVersion>
   </PropertyGroup>
 
