@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $RepoRoot
 
-Write-Host "=== ekushey.org English (Bangladesh) [en-BD] + Taka Keyboard Build (V1.0.2) ===" -ForegroundColor Cyan
+Write-Host "=== ekushey.org English (Bangladesh) [en-BD] + Taka Keyboard Build (V1.0.3) ===" -ForegroundColor Cyan
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not (Test-Path $vswhere)) {
@@ -78,7 +78,7 @@ Copy-Item -Force $exeSrc $exeDst
 $exeHash = (Get-FileHash $exeDst -Algorithm SHA256).Hash
 Set-Content -Path (Join-Path $distDir "en-BD-Setup.exe.sha256") -Value "$exeHash  en-BD-Setup.exe"
 
-$zipName = "en-BD-Setup-V1.0.2.zip"
+$zipName = "en-BD-Setup-V1.0.3.zip"
 $zipDst  = Join-Path $distDir $zipName
 if (Test-Path $zipDst) { Remove-Item -Force $zipDst }
 Compress-Archive -Path $exeDst -DestinationPath $zipDst -CompressionLevel Optimal

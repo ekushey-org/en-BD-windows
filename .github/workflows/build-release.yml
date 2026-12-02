@@ -104,7 +104,7 @@ jobs:
           $exeHash = (Get-FileHash "dist\en-BD-Setup.exe" -Algorithm SHA256).Hash
           Set-Content -Path "dist\en-BD-Setup.exe.sha256" -Value "$exeHash  en-BD-Setup.exe"
 
-          $zipName = "en-BD-Setup-V1.0.2.zip"
+          $zipName = "en-BD-Setup-V1.0.3.zip"
           $zipDst  = "dist\$zipName"
           if (Test-Path $zipDst) { Remove-Item -Force $zipDst }
           Compress-Archive -Path "dist\en-BD-Setup.exe" -DestinationPath $zipDst -CompressionLevel Optimal
@@ -116,8 +116,8 @@ jobs:
         with:
           name: en-BD-Setup
           path: |
-            dist/en-BD-Setup-V1.0.2.zip
-            dist/en-BD-Setup-V1.0.2.zip.sha256
+            dist/en-BD-Setup-V1.0.3.zip
+            dist/en-BD-Setup-V1.0.3.zip.sha256
             dist/en-BD-Setup.exe
             dist/en-BD-Setup.exe.sha256
             build/kbd/x86/kbdusbd.dll
@@ -130,6 +130,6 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            dist/en-BD-Setup-V1.0.2.zip
-            dist/en-BD-Setup-V1.0.2.zip.sha256
+            dist/en-BD-Setup-V1.0.3.zip
+            dist/en-BD-Setup-V1.0.3.zip.sha256
           generate_release_notes: true

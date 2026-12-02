@@ -4,7 +4,7 @@ namespace EnBdSetup
     {
         public const string ProductDisplayName = "English (Bangladesh) Setup";
         public const string Publisher          = "ekushey.org";
-        public const string ProductVersion     = "V1.0.2";
+        public const string ProductVersion     = "V1.0.3";
         public const string UninstallKeyName   = "EkusheyEnBdLocale";
 
         public const string LocaleName                = "en-BD";
